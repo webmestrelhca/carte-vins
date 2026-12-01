@@ -706,11 +706,17 @@ function preparerSon() {
 }
 function couperSon() { try { if (sonSource) sonSource.stop(sonCtx.currentTime + 0.25); } catch (e) {} }
 preparerSon();
+/* Filet de sécurité : si un téléphone fige ou coupe les animations, l'accueil se retire quand même */
+function retirer() {
+  if (accueil.parentNode) accueil.remove();
+  pret();
+}
 function entrer() {
   if (accueil.classList.contains("entre")) return;
   couperSon();
   accueil.classList.add("entre");
   setTimeout(pret, 1400);
+  setTimeout(retirer, 2600);
 }
 accueil.addEventListener("click", entrer); /* facultatif : un toucher fait entrer plus vite */
 /* La carte s'ouvre seule, 1 seconde après la fin du remplissage */
@@ -719,6 +725,7 @@ try {
   if (rempl && rempl.finished) rempl.finished.then(() => setTimeout(entrer, 1000)).catch(() => {});
 } catch (e) {}
 setTimeout(entrer, 6500);
+setTimeout(retirer, 10500);
 accueil.addEventListener("animationend", e => {
   if (e.target === accueil && (e.animationName === "sortie" || e.animationName === "sortie-finale")) { accueil.remove(); pret(); }
 });
