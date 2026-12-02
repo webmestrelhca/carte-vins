@@ -718,7 +718,20 @@ function entrer() {
   setTimeout(pret, 1400);
   setTimeout(retirer, 2600);
 }
-accueil.addEventListener("click", entrer); /* facultatif : un toucher fait entrer plus vite */
+/* Si le navigateur a bloqué le son, un toucher le débloque et le joue en entier */
+function debloquerSon() {
+  try {
+    if (!document.getElementById("accueil") || !sonCtx || !sonBuf || sonLance || sonCtx.state === "running") return;
+    sonCtx.resume().then(() => {
+      if (sonLance) return;
+      sonLance = true;
+      sonSource = sonCtx.createBufferSource(); sonSource.buffer = sonBuf;
+      sonSource.connect(sonCtx.destination); sonSource.start();
+    }).catch(() => {});
+  } catch (e) {}
+}
+["pointerdown", "touchend", "keydown", "wheel"].forEach(ev => addEventListener(ev, debloquerSon, { capture: true, passive: true }));
+accueil.addEventListener("click", () => { debloquerSon(); entrer(); }); /* facultatif : un toucher fait entrer plus vite */
 /* La carte s'ouvre seule, 1 seconde après la fin du remplissage */
 try {
   const rempl = document.getAnimations().find(x => x.animationName === "remplir");
