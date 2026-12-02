@@ -721,7 +721,7 @@ function entrer() {
 /* Si le navigateur a bloqué le son, un toucher le débloque et le joue en entier */
 function debloquerSon() {
   try {
-    if (!document.getElementById("accueil") || !sonCtx || !sonBuf || sonLance || sonCtx.state === "running") return;
+    if (!accueil.parentNode || !sonCtx || !sonBuf || sonLance || sonCtx.state === "running") return;
     sonCtx.resume().then(() => {
       if (sonLance) return;
       sonLance = true;
