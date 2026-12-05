@@ -318,9 +318,17 @@ h3 {
 .invite .entrer { animation: apparaitre 1s ease 9.8s forwards, souffle 2.4s ease-in-out 10.8s infinite; }
 @keyframes souffle { 50% { opacity: .45; } }
 
+/* Invitation à toucher l'écran : les téléphones ne jouent aucun son sans un toucher */
+.splash .son-invite { display: block; margin: 0 0 8px; font-size: 13px; letter-spacing: .04em; color: var(--creme); opacity: 0; animation: apparaitre 1s ease 2.2s both; }
+.splash.sonok .son-invite { opacity: 0 !important; }
+
+/* Téléphones réglés sur "réduire les animations" : accueil calme (verre plein, sans mouvement), il se retire seul */
 @media (prefers-reduced-motion: reduce) {
-  .splash { display: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .verre .montee { transform: none; }
+  .verre .contour, .verre .reflet { stroke-dasharray: none; }
+  .splash.entre { display: none; }
+  .splash .son-invite { opacity: 1; }
 }
 </style>
 </head>
@@ -366,7 +374,7 @@ h3 {
   </svg>
 
   <h1>Carte<span class="fin">des vins</span></h1>
-  <p class="sante">L'abus d'alcool est dangereux pour la santé.</p>
+  <p class="sante"><span class="son-invite">Touchez l'écran pour le son</span>L'abus d'alcool est dangereux pour la santé.</p>
   <div class="inonde"><svg viewBox="0 0 200 46" preserveAspectRatio="none"><path d="M0 46V24Q12.5 10 25 24T50 24T75 24T100 24T125 24T150 24T175 24T200 24V46Z"/></svg></div>
 </div>
 
@@ -686,17 +694,20 @@ function jouerSon() {
   const an = document.getAnimations().find(x => x.animationName === "remplir");
   const debut = an && an.startTime != null ? an.startTime / 1000 + DEBUT_VIN : DEBUT_VIN;
   const t = performance.now() / 1000;
-  const avance = Math.max(0, t - debut);
+  let avance = Math.max(0, t - debut);
+  let delai = Math.max(0.02, debut - t);
+  if (sansMouvement) { avance = 0; delai = 0.02; } /* accueil calme : le son part du début */
   if (avance > sonBuf.duration - 0.8) return;
   sonLance = true;
+  accueil.classList.add("sonok");
   sonSource = sonCtx.createBufferSource(); sonSource.buffer = sonBuf;
   sonSource.connect(sonCtx.destination);
-  sonSource.start(sonCtx.currentTime + Math.max(0.02, debut - t), avance);
+  sonSource.start(sonCtx.currentTime + delai, avance);
 }
 function preparerSon() {
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC || sansMouvement) return;
+    if (!AC) return;
     sonCtx = new AC();
     const bin = atob(SON), oct = new Uint8Array(bin.length);
     for (let k = 0; k < bin.length; k++) oct[k] = bin.charCodeAt(k);
@@ -715,7 +726,7 @@ function entrer() {
   if (accueil.classList.contains("entre")) return;
   couperSon();
   accueil.classList.add("entre");
-  setTimeout(pret, 1400);
+  setTimeout(pret, sansMouvement ? 0 : 1400);
   setTimeout(retirer, 2600);
 }
 /* Si le navigateur a bloqué le son, un toucher le débloque et le joue en entier */
@@ -725,8 +736,14 @@ function debloquerSon() {
     sonCtx.resume().then(() => {
       if (sonLance) return;
       sonLance = true;
+      accueil.classList.add("sonok");
+      /* le son reprend là où en est le verre ; si le remplissage est fini, il joue en entier */
+      const an = document.getAnimations().find(x => x.animationName === "remplir");
+      const debut = an && an.startTime != null ? an.startTime / 1000 + DEBUT_VIN : DEBUT_VIN;
+      let avance = Math.max(0, performance.now() / 1000 - debut);
+      if (sansMouvement || avance > sonBuf.duration - 0.8) avance = 0;
       sonSource = sonCtx.createBufferSource(); sonSource.buffer = sonBuf;
-      sonSource.connect(sonCtx.destination); sonSource.start();
+      sonSource.connect(sonCtx.destination); sonSource.start(0, avance);
     }).catch(() => {});
   } catch (e) {}
 }
@@ -742,7 +759,7 @@ setTimeout(retirer, 10500);
 accueil.addEventListener("animationend", e => {
   if (e.target === accueil && (e.animationName === "sortie" || e.animationName === "sortie-finale")) { accueil.remove(); pret(); }
 });
-if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { accueil.remove(); pret(); }
+if (sansMouvement) setTimeout(entrer, 4500); /* accueil calme : il se retire seul au bout de 4,5 s */
 
 rendre();
 suivre();
